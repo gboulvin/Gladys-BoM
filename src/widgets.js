@@ -49,15 +49,25 @@ const truncate = (text, max) => {
 
 const dash = (value) => (value === undefined || value === null ? '—' : value);
 
+// Each Intl.DateTimeFormat holds native memory the GC does not see: build one
+// per language, time zone and options, then reuse it.
+const formatters = new Map();
+
 function formatter(language, timezone, options) {
-  try {
-    return new Intl.DateTimeFormat(language, {
-      timeZone: timezone ?? 'Australia/Sydney',
-      ...options,
-    });
-  } catch {
-    return new Intl.DateTimeFormat('en', { timeZone: 'Australia/Sydney', ...options });
+  const key = `${language}|${timezone}|${JSON.stringify(options)}`;
+  let cached = formatters.get(key);
+  if (!cached) {
+    try {
+      cached = new Intl.DateTimeFormat(language, {
+        timeZone: timezone ?? 'Australia/Sydney',
+        ...options,
+      });
+    } catch {
+      cached = new Intl.DateTimeFormat('en', { timeZone: 'Australia/Sydney', ...options });
+    }
+    formatters.set(key, cached);
   }
+  return cached;
 }
 
 export function formatTime(iso, language, timezone) {
